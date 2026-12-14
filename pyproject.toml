@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "weightlens-cli"
+version = "0.1.0"
+requires-python = ">=3.10"
+description = "Read-only tensor name and shape checks for model checkpoints"
+
+[project.scripts]
+weightlens = 'weightlens:main'
+weightrank = 'weightrank:main'
+
+[tool.setuptools]
+py-modules = ["weightlens", "weightrank"]
+
