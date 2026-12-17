@@ -1,21 +1,21 @@
-# WeightLens CLI
+# WeightLens 模型权重检查工具
 
-Check tensor names and shapes before loading a checkpoint. Python 3.10+, standard library only. Reads Safetensors headers or JSON signatures on CPU.
+使用 Python 3.10 及以上版本的标准库，在 CPU 上读取 Safetensors 文件头或 JSON 张量签名。
 
 在加载权重前检查参数名、形状和匹配元素数。遇到统一前缀时，先预览移除后的差异，保留原始检查结果。
 
-## Try a broken checkpoint
+## 试用不匹配的模型权重
 
     python weightlens.py examples/target.json examples/checkpoint.json
 
-The synthetic checkpoint has a DataParallel prefix and a five-class head. The target has three classes. Initially 0/3 keys match. Previewing removal of module. recovers the encoder (2,048 of 2,243 target elements), but both head tensors still differ. The command exits 1 even when a suggested rename would fix all keys.
+合成权重带有 DataParallel 前缀，分类头有 5 类，目标模型有 3 类。初始匹配 0/3 个键。预览移除 `module.` 前缀后，编码器恢复匹配，覆盖目标模型 2,243 个元素中的 2,048 个，分类头的两个张量仍有差异。即使建议的重命名可以解决所有差异，命令也会根据原始比较结果返回 1。
 
     python weightlens.py examples/target.json examples/target.json
     python -m unittest -v
     python -m pip install .
     weightlens target.json model.safetensors --json
 
-## Export a signature from your own PyTorch model
+## 从自己的 PyTorch 模型导出张量签名
 
     import json
     from pathlib import Path
@@ -23,29 +23,29 @@ The synthetic checkpoint has a DataParallel prefix and a five-class head. The ta
     shapes = {k: list(v.shape) for k, v in model.state_dict().items()}
     Path("target.json").write_text(json.dumps(shapes), encoding="utf-8")
 
-Use the same export on a tensor-only state dictionary for the checkpoint side. Either argument accepts a single .safetensors file or JSON mapping tensor names to dimension lists. No pickle deserialization or weight rewriting.
+对于仅含张量的权重状态字典，可按相同方法导出签名。两个参数均可传入单个 `.safetensors` 文件，或将张量名映射到维度列表的 JSON 文件。工具跳过 pickle 反序列化，仅读取元数据。
 
-## CI contract
+## 持续集成中的退出码
 
-| Exit | Meaning |
+| 退出码 | 含义 |
 | --- | --- |
-| 0 | Exact key and shape match |
-| 1 | Missing, unexpected or differently shaped tensors |
-| 2 | Invalid input or usage |
+| 0 | 所有键名和形状完全匹配 |
+| 1 | 张量缺失、多余或形状不匹配 |
+| 2 | 输入或命令用法有误 |
 
-JSON output keeps the original comparison at the top level. An optional prefix_preview.after shows a hypothetical comparison. A suggestion requires a uniform module., model. or _orig_mod. prefix and an increase in matching keys. Mixed namespaces are left alone.
+JSON 顶层保留原始比较结果，`prefix_preview.after` 展示移除前缀后的预期结果。只有键名统一带有 `module.`、`model.` 或 `_orig_mod.` 前缀，且移除后匹配键数增加时，工具才会提出建议。混合前缀会按原名比较。
 
-Matching elements count state entries, including buffers. Shared storage can be counted twice. Header checks skip tensor bytes and do not validate offsets, dtypes, file integrity or model behavior. Safetensors headers are capped at 64 MiB. Shard indexes and .pt/.pth files are unsupported.
+匹配元素数按状态字典条目统计，包含缓冲区，共享存储可能重复计数。检查仅读取文件头，无法验证偏移量、数据类型、文件完整性或模型行为。Safetensors 文件头上限为 64 MiB，暂不支持分片索引和 `.pt`、`.pth` 文件。
 
-## Motivation
+## 相关问题
 
-- [PyTorch Forums: plain versus DataParallel state dictionaries](https://discuss.pytorch.org/t/157574)
-- [Stack Overflow: missing weights and changed classifier dimensions](https://stackoverflow.com/questions/77959207/)
+- [PyTorch 论坛讨论普通模型与 DataParallel 的状态字典差异](https://discuss.pytorch.org/t/157574)
+- [Stack Overflow 关于权重缺失和分类器维度变化的讨论](https://stackoverflow.com/questions/77959207/)
 
-The examples are synthetic. The tool compares metadata locally without uploading model files.
+示例采用合成数据。工具在本地比较元数据，模型文件保留在本机。
 
 ## WeightRank · 批量筛选
 
     python weightrank.py examples/target.json examples/checkpoint.json examples/target.json
 
-After installation use weightrank with the same arguments. Exact matches come first, followed by matching element count, matching key count and path. Exit 1 means no exact candidate. Ranking uses original names only. Inspect individual candidates with weightlens to preview prefix changes.
+安装后可用 `weightrank` 传入相同参数。完全匹配的候选排在最前，其余依次按匹配元素数、匹配键数和路径排序。退出码 1 表示没有完全匹配的候选。排序仅使用原始名称。可用 `weightlens` 逐个检查候选并预览前缀变更。
